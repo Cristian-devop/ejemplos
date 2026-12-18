@@ -1,0 +1,288 @@
+# Guia de Orquestacion por Fases con Calidad Modular y Optimizacion de Costos
+
+## 1. Objetivo
+Definir una forma operativa, repetible y de bajo costo para ejecutar un flujo modular de 5 fases:
+1. Planificacion
+2. Diseno
+3. Desarrollo
+4. Testing
+5. Despliegue
+
+Esta guia prioriza:
+- Separacion de archivos por fase y por criterio de validacion.
+- Carga minima de contexto (solo lo necesario en cada etapa).
+- Control de calidad por experto de dominio en Planificacion, Diseno, Testing y Despliegue.
+- No ejecutar revision de salida dentro de la fase de Desarrollo.
+- Ejecucion flexible por fase o por rango de fases (ej. solo fase 2, o fases 2 a 4).
+
+---
+
+## 2. Reglas operativas obligatorias
+
+### 2.1 Secuencia flexible por insumos
+- La ejecucion puede iniciar en cualquier fase, siempre que existan sus insumos minimos requeridos.
+- No hay dependencia obligatoria por numero de fase (2 no depende siempre de 1).
+- La dependencia es por contrato de entrada: si un insumo requerido ya existe y esta aprobado, la fase puede correr.
+- Si se ejecuta un rango (ej. 2 a 4), cada fase valida y publica sus propios outputs para la siguiente del rango.
+
+### 2.2 Optimizacion de costos de contexto
+- Cargar unicamente archivos de la fase actual.
+- Cargar unicamente rubricas/checklists del experto de la fase actual.
+- No cargar reglas ni artefactos de fases futuras.
+- No cargar historial completo salvo que sea estrictamente necesario para resolver una inconsistencia.
+
+### 2.3 Calidad modular
+- Cada fase (excepto Desarrollo) tiene su propio paquete de validacion independiente.
+- Se prohibe mezclar criterios entre fases.
+- Si falla calidad: se bloquea avance, se corrige output y se vuelve a validar.
+
+### 2.4 Modos de ejecucion
+- Modo fase unica: ejecutar una sola fase (ej. solo Diseno).
+- Modo rango: ejecutar un tramo continuo (ej. Diseno -> Desarrollo -> Testing).
+- Modo completo: ejecutar 1 -> 5.
+- En cualquier modo, la fase solo arranca si cumple su contrato de entrada.
+
+---
+
+## 3. Estructura de archivos recomendada
+
+```text
+orquestacion/
+  _shared/
+    formato-respuesta.md
+    criterios-globales-minimos.md
+
+  01-planificacion/
+    insumos/
+      contexto-negocio.md
+      restricciones.md
+    salida/
+      plan-funcional.md
+      backlog-priorizado.md
+    validacion/
+      experto-planificacion-rubrica.md
+      checklist-observable.md
+      ejemplos-bueno-vs-malo.md
+      reporte-validacion.md
+
+  02-diseno/
+    insumos/
+      plan-aprobado.md
+      restricciones-tecnicas.md
+    salida/
+      c1-contexto.md
+      c2-contenedores.md
+      c3-componentes.md
+      c4-codigo.md
+      diagramas-complementarios.md
+    validacion/
+      experto-diseno-rubrica.md
+      checklist-observable.md
+      ejemplos-bueno-vs-malo.md
+      reporte-validacion.md
+
+  03-desarrollo/
+    insumos/
+      requerimientos-funcionales-aprobados.md
+      diseno-aprobado.md
+    salida/
+      cambios-codigo.md
+      evidencias-implementacion.md
+    nota/
+      sin-revision-de-salida-en-esta-fase.md
+
+  04-testing/
+    insumos/
+      requerimientos-funcionales-aprobados.md
+      diseno-aprobado.md
+      codigo-implementado.md
+    salida/
+      casos-prueba.md
+      scripts-automatizados-testing.md
+      datos-prueba.md
+    validacion/
+      experto-testing-rubrica.md
+      checklist-observable.md
+      ejemplos-bueno-vs-malo.md
+      reporte-validacion.md
+
+  05-despliegue/
+    insumos/
+      build-validado.md
+      evidencias-testing-aprobado.md
+      estrategia-release.md
+    salida/
+      plan-despliegue.md
+      registro-ejecucion-despliegue.md
+      plan-rollback.md
+    validacion/
+      experto-despliegue-rubrica.md
+      checklist-observable.md
+      ejemplos-bueno-vs-malo.md
+      reporte-validacion.md
+```
+
+Nota: puedes adaptar nombres y extensiones, pero manteniendo el principio: `insumos/`, `salida/`, `validacion/` por fase.
+
+---
+
+## 4. Carga minima por fase (matriz de costo)
+
+| Fase | Cargar SI | Cargar NO |
+|---|---|---|
+| Planificacion | `01-planificacion/insumos/*`, `01-planificacion/validacion/*` | Rubricas de diseno, testing o despliegue |
+| Diseno | `02-diseno/insumos/*`, `02-diseno/validacion/*` | Rubricas de testing o despliegue |
+| Desarrollo | `03-desarrollo/insumos/*` | Criterios de validacion de salida de otras fases para auditar el codigo en este gate |
+| Testing | `04-testing/insumos/*`, `04-testing/validacion/*` | Rubricas de planificacion o diseno para re-juzgar outputs ya aprobados |
+| Despliegue | `05-despliegue/insumos/*`, `05-despliegue/validacion/*` | Rubricas de testing para re-disenar casos ya aprobados |
+
+---
+
+## 5. Protocolo por fase
+
+## 5.1 Fase 1: Planificacion
+Output esperado:
+- Plan funcional y backlog priorizado, claros y verificables.
+
+Control de calidad:
+- Evaluar solo con rubrica del experto en planificacion.
+- No evaluar arquitectura de detalle ni codigo.
+
+Si falla:
+1. Detener avance.
+2. Indicar criterio exacto incumplido.
+3. Corregir historias.
+4. Emitir resumen listo para validacion del experto.
+
+## 5.2 Fase 2: Diseno
+Output esperado:
+- Diagramas C1, C2, C3, C4 y complementarios necesarios.
+
+Control de calidad:
+- Evaluar solo con rubrica del experto en diseno.
+- No auditar implementacion de backend/frontend.
+
+Si falla:
+1. Detener avance.
+2. Indicar criterio exacto incumplido.
+3. Corregir diagramas/artefactos.
+4. Emitir resumen listo para validacion del experto.
+
+## 5.3 Fase 3: Desarrollo
+Output esperado:
+- Codigo basado en requerimientos funcionales y diseno aprobados.
+
+Regla especial:
+- Esta fase no incluye revision de salida dentro de este flujo.
+- Solo producir entregable tecnico y trazabilidad de lo implementado.
+
+## 5.4 Fase 4: Testing
+Output esperado:
+- Casos de prueba de testing (incluyendo E2E si aplica).
+- Scripts automatizados de testing.
+
+Control de calidad:
+- Evaluar solo con rubrica del experto de testing.
+- No re-auditar historias, diseno o calidad de codigo fuera del alcance de pruebas.
+
+Si falla:
+1. Detener cierre.
+2. Indicar criterio exacto incumplido.
+3. Corregir casos/scripts.
+4. Emitir resumen listo para validacion del experto.
+
+## 5.5 Fase 5: Despliegue
+Output esperado:
+- Plan de despliegue, ejecucion registrada y plan de rollback.
+
+Control de calidad:
+- Evaluar solo con rubrica del experto de despliegue.
+- No revalidar diseno ni redefinir pruebas ya aprobadas.
+
+Si falla:
+1. Detener liberacion.
+2. Indicar criterio exacto incumplido.
+3. Corregir plan/ejecucion/rollback.
+4. Emitir resumen listo para validacion del experto.
+
+---
+
+## 6. Plantilla de checklist por experto (editable)
+
+Usar esta estructura en cada `validacion/checklist-observable.md`:
+
+```md
+# Checklist observable - <fase>
+
+## Criterios
+- [ ] C1: <criterio observable>
+  - Evidencia esperada: <que se debe ver>
+  - Ejemplo valido: <ejemplo>
+  - Ejemplo invalido: <ejemplo>
+
+- [ ] C2: <criterio observable>
+  - Evidencia esperada: <que se debe ver>
+  - Ejemplo valido: <ejemplo>
+  - Ejemplo invalido: <ejemplo>
+```
+
+Buenas practicas:
+- Criterios concretos y medibles.
+- Evitar criterios ambiguos (ej. "que se vea bien").
+- Actualizar este archivo para cambiar comportamiento del validador sin tocar logica del flujo.
+
+---
+
+## 7. Formato de respuesta estandar por ejecucion
+
+Usar exactamente este formato en cada corrida del orquestador:
+
+```md
+Etapa actual: <nombre fase>
+Archivos cargados: <lista minima de archivos/insumos usados>
+Resultado / Output: <entregable generado o correccion aplicada>
+Revision de calidad (si aplica): <Aprobado | Requiere correccion> | <observaciones segun experto> | <siguiente accion>
+```
+
+Ejemplo:
+
+```md
+Etapa actual: Diseno
+Archivos cargados: 02-diseno/insumos/plan-aprobado.md; 02-diseno/validacion/experto-diseno-rubrica.md
+Resultado / Output: Se generaron C1, C2, C3 y C4 para los modulos priorizados.
+Revision de calidad (si aplica): Requiere correccion | Falta trazabilidad entre C2 y C3 en modulo de autenticacion segun rubrica del experto | Ajustar trazabilidad y reenviar a validacion
+```
+
+---
+
+## 8. Algoritmo de ejecucion recomendado
+
+```text
+1) Identificar fase actual.
+2) Cargar solo insumos y validacion de esa fase.
+3) Generar/actualizar output de la fase.
+4) Si la fase es 1, 2, 4 o 5: ejecutar validacion por experto.
+5) Si validacion falla: bloquear siguiente fase, corregir y revalidar.
+6) Si validacion aprueba: cerrar fase y avanzar.
+7) En fase 3: implementar sin gate de revision de salida en este flujo.
+8) Reportar en formato estandar.
+
+Regla de inicio flexible:
+- Antes del paso 1, definir alcance de ejecucion: fase unica, rango o completo.
+- Verificar contrato de entrada de la primera fase objetivo.
+- Si no hay insumos minimos, solicitar o construir solo los faltantes de esa fase.
+```
+
+---
+
+## 9. Criterios de aceptacion de esta guia
+- La estructura permite editar rubricas sin tocar logica global.
+- El flujo impide avanzar con salidas no conformes en fases 1, 2, 4 y 5.
+- La carga de contexto es minima por fase.
+- El formato de salida es uniforme y auditable.
+- El modelo permite ejecucion flexible (solo una fase o un rango), sin dependencia fija 1->2 cuando no aplica.
+
+---
+
+## 10. Siguiente paso sugerido
+Implementar esta estructura en una carpeta real de trabajo (por ejemplo, `docs/orquestacion/`) y crear los archivos de rubrica/checklist por experto para Planificacion, Diseno, Testing y Despliegue con 8-15 criterios observables por entregable.
